@@ -2,6 +2,11 @@
 pipeline {
     agent any
 
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
     environment {
         DOCKERHUB_USERNAME = 'prajwalachikkeri'
 
@@ -94,7 +99,7 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                echo 'Building backend and frontend Docker images'
+                echo 'Building InvoiceGuard Docker images'
 
                 bat '''
                     docker build -t "%BACKEND_IMAGE%:%IMAGE_TAG%" -t "%BACKEND_IMAGE%:latest" ./backend
@@ -110,9 +115,9 @@ pipeline {
             }
         }
 
-        stage('Docker Hub Push') {
+        stage('Docker Hub Credential Test') {
             steps {
-                echo 'Authenticating with Docker Hub and pushing images'
+                echo 'Testing Jenkins Docker Hub credentials'
 
                 withCredentials([
                     usernamePassword(
@@ -124,20 +129,65 @@ pipeline {
                     powershell '''
                         $ErrorActionPreference = "Stop"
 
+                        Write-Host "Checking Docker Hub credentials"
+                        Write-Host "Username: $env:DH_USER"
+                        Write-Host "Password received: $([bool]$env:DH_PASS)"
+                        Write-Host "Password length: $($env:DH_PASS.Length)"
+
                         if ($env:DH_USER -ne $env:DOCKERHUB_USERNAME) {
-                            throw "Docker Hub username does not match"
+                            throw "Docker Hub username mismatch"
                         }
 
                         if ([string]::IsNullOrWhiteSpace($env:DH_PASS)) {
-                            throw "Docker Hub token is empty"
+                            throw "Docker Hub password is empty"
                         }
 
-                        $env:DOCKER_CONFIG = Join-Path $env:WORKSPACE ".docker-config"
+                        $env:DOCKER_CONFIG = Join-Path $env:WORKSPACE ".docker-test-config"
 
                         New-Item -ItemType Directory -Force -Path $env:DOCKER_CONFIG | Out-Null
 
                         try {
-                            $env:DH_PASS | docker login --username $env:DH_USER --password-stdin
+                            $pythonCode = 'import os, subprocess, sys; result = subprocess.run(["docker", "login", "--username", os.environ["DH_USER"], "--password-stdin"], input=os.environ["DH_PASS"] + "\\n", text=True); sys.exit(result.returncode)'
+
+                            & ".venv\\Scripts\\python.exe" -c $pythonCode
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker Hub authentication failed. Check Jenkins credential binding."
+                            }
+
+                            Write-Host "SUCCESS: Jenkins authenticated with Docker Hub"
+                        }
+                        finally {
+                            docker logout
+                            Remove-Item $env:DOCKER_CONFIG -Recurse -Force -ErrorAction SilentlyContinue
+                        }
+                    '''
+                }
+            }
+        }
+
+        stage('Docker Hub Push') {
+            steps {
+                echo 'Pushing InvoiceGuard images to Docker Hub'
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-push',
+                        usernameVariable: 'DH_USER',
+                        passwordVariable: 'DH_PASS'
+                    )
+                ]) {
+                    powershell '''
+                        $ErrorActionPreference = "Stop"
+
+                        $env:DOCKER_CONFIG = Join-Path $env:WORKSPACE ".docker-push-config"
+
+                        New-Item -ItemType Directory -Force -Path $env:DOCKER_CONFIG | Out-Null
+
+                        try {
+                            $pythonCode = 'import os, subprocess, sys; result = subprocess.run(["docker", "login", "--username", os.environ["DH_USER"], "--password-stdin"], input=os.environ["DH_PASS"] + "\\n", text=True); sys.exit(result.returncode)'
+
+                            & ".venv\\Scripts\\python.exe" -c $pythonCode
 
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Docker Hub login failed"
@@ -146,34 +196,30 @@ pipeline {
                             Write-Host "Docker Hub login successful"
 
                             docker push "$env:BACKEND_IMAGE`:$env:IMAGE_TAG"
-
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Backend image push failed"
                             }
 
                             docker push "$env:BACKEND_IMAGE`:latest"
-
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Backend latest image push failed"
                             }
 
                             docker push "$env:FRONTEND_IMAGE`:$env:IMAGE_TAG"
-
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Frontend image push failed"
                             }
 
                             docker push "$env:FRONTEND_IMAGE`:latest"
-
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Frontend latest image push failed"
                             }
 
-                            Write-Host "All Docker images pushed successfully"
+                            Write-Host "SUCCESS: All images pushed to Docker Hub"
                         }
                         finally {
                             docker logout
-                            Remove-Item -Path $env:DOCKER_CONFIG -Recurse -Force -ErrorAction SilentlyContinue
+                            Remove-Item $env:DOCKER_CONFIG -Recurse -Force -ErrorAction SilentlyContinue
                         }
                     '''
                 }
@@ -194,25 +240,28 @@ pipeline {
                     powershell '''
                         $ErrorActionPreference = "Stop"
 
-                        $env:DOCKER_CONFIG = Join-Path $env:WORKSPACE ".docker-config"
+                        $env:DOCKER_CONFIG = Join-Path $env:WORKSPACE ".docker-deploy-config"
 
                         New-Item -ItemType Directory -Force -Path $env:DOCKER_CONFIG | Out-Null
 
                         try {
-                            $env:DH_PASS | docker login --username $env:DH_USER --password-stdin
+                            $pythonCode = 'import os, subprocess, sys; result = subprocess.run(["docker", "login", "--username", os.environ["DH_USER"], "--password-stdin"], input=os.environ["DH_PASS"] + "\\n", text=True); sys.exit(result.returncode)'
+
+                            & ".venv\\Scripts\\python.exe" -c $pythonCode
 
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Docker Hub login failed during deployment"
                             }
 
-                            $env:DOCKERHUB_USERNAME = "prajwalachikkeri"
-                            $env:IMAGE_TAG = $env:BUILD_NUMBER
+                            Write-Host "Pulling latest InvoiceGuard images"
 
                             docker compose -p invoiceguard pull
 
                             if ($LASTEXITCODE -ne 0) {
-                                throw "Docker Compose image pull failed"
+                                throw "Docker Compose pull failed"
                             }
+
+                            Write-Host "Starting InvoiceGuard containers"
 
                             docker compose -p invoiceguard up -d
 
@@ -220,16 +269,20 @@ pipeline {
                                 throw "Docker Compose deployment failed"
                             }
 
-                            Write-Host "InvoiceGuard containers started successfully"
+                            Write-Host "Deployment command completed successfully"
                         }
                         finally {
                             docker logout
-                            Remove-Item -Path $env:DOCKER_CONFIG -Recurse -Force -ErrorAction SilentlyContinue
+                            Remove-Item $env:DOCKER_CONFIG -Recurse -Force -ErrorAction SilentlyContinue
                         }
                     '''
                 }
+            }
+        }
 
-                echo 'Checking application health'
+        stage('Health Check') {
+            steps {
+                echo 'Checking InvoiceGuard application health'
 
                 powershell '''
                     $ErrorActionPreference = "Stop"
@@ -263,7 +316,7 @@ pipeline {
                         throw "InvoiceGuard health checks failed"
                     }
 
-                    Write-Host "Backend and frontend are healthy"
+                    Write-Host "SUCCESS: Backend and frontend are healthy"
                 '''
             }
         }
@@ -278,7 +331,7 @@ pipeline {
 
         failure {
             echo 'FAILED: InvoiceGuard pipeline failed.'
-            echo 'Check Console Output for the error.'
+            echo 'Check the failed stage in Console Output.'
         }
 
         always {
