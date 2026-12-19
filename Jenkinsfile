@@ -1,13 +1,14 @@
+
 pipeline {
     agent any
 
     environment {
-        // Override DOCKERHUB_USERNAME in Jenkins job parameters or global env
         DOCKERHUB_USERNAME = "${env.DOCKERHUB_USERNAME ?: 'your-dockerhub-username'}"
         BACKEND_IMAGE      = "${DOCKERHUB_USERNAME}/invoiceguard-backend"
         FRONTEND_IMAGE     = "${DOCKERHUB_USERNAME}/invoiceguard-frontend"
         IMAGE_TAG          = "${env.BUILD_NUMBER ?: 'latest'}"
         DOCKERHUB_CREDS_ID = "dockerhub-credentials"
+        PYTHON_EXE         = "C:\\Users\\Admin\\AppData\\Local\\Python\\pythoncore-3.15-64\\python.exe"
     }
 
     options {
@@ -32,16 +33,14 @@ pipeline {
                         if (isUnix()) {
                             sh '''
                                 python3 -m venv .venv
-                                . .venv/bin/activate
-                                python -m pip install --upgrade pip
-                                pip install -r requirements.txt
+                                .venv/bin/python -m pip install --upgrade pip
+                                .venv/bin/python -m pip install -r requirements.txt
                             '''
                         } else {
                             bat '''
-                                python -m venv .venv
-                                call .venv\\Scripts\\activate.bat
-                                python -m pip install --upgrade pip
-                                pip install -r requirements.txt
+                                "%PYTHON_EXE%" -m venv .venv
+                                ".venv\\Scripts\\python.exe" -m pip install --upgrade pip
+                                ".venv\\Scripts\\python.exe" -m pip install -r requirements.txt
                             '''
                         }
                     }
@@ -56,13 +55,11 @@ pipeline {
                     script {
                         if (isUnix()) {
                             sh '''
-                                . .venv/bin/activate
-                                pytest -v --tb=short
+                                .venv/bin/python -m pytest -v --tb=short
                             '''
                         } else {
                             bat '''
-                                call .venv\\Scripts\\activate.bat
-                                pytest -v --tb=short
+                                ".venv\\Scripts\\python.exe" -m pytest -v --tb=short
                             '''
                         }
                     }
