@@ -29,7 +29,7 @@ pipeline {
                     $ErrorActionPreference = "Stop"
 
                     if (!(Test-Path $env:PYTHON_EXE)) {
-                        throw "Python executable not found."
+                        throw "Python executable not found: $env:PYTHON_EXE"
                     }
 
                     & $env:PYTHON_EXE --version
@@ -149,6 +149,8 @@ pipeline {
                         Write-Host "Username: $dockerUser"
                         Write-Host "Password received: $([bool]$dockerPassword)"
                         Write-Host "Password length: $($dockerPassword.Length)"
+                        Write-Host "Password has leading/trailing whitespace: $($dockerPassword -ne $dockerPassword.Trim())"
+                        Write-Host "Password contains newline: $($dockerPassword.Contains("`n") -or $dockerPassword.Contains("`r"))"
 
                         $dockerPath = (Get-Command docker.exe -ErrorAction Stop).Source
 
@@ -190,26 +192,30 @@ pipeline {
 
                         Write-Host "Docker Hub login successful."
 
-                        $images = @(
-                            "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}",
-                            "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:latest",
-                            "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}",
-                            "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:latest"
-                        )
+                        try {
+                            $images = @(
+                                "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}",
+                                "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:latest",
+                                "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}",
+                                "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:latest"
+                            )
 
-                        foreach ($image in $images) {
-                            Write-Host "Pushing image: $image"
+                            foreach ($image in $images) {
+                                Write-Host "Pushing image: $image"
 
-                            docker push $image
+                                docker push $image
 
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Docker push failed for $image"
+                                if ($LASTEXITCODE -ne 0) {
+                                    throw "Docker push failed for $image"
+                                }
                             }
+
+                            Write-Host "All Docker images pushed successfully."
                         }
-
-                        Write-Host "All Docker images pushed successfully."
-
-                        docker logout
+                        finally {
+                            Write-Host "Logging out from Docker Hub..."
+                            docker logout
+                        }
                     '''
                 }
             }
@@ -271,6 +277,8 @@ pipeline {
                         docker logs --tail 100 invoiceguard-frontend
                         throw "Frontend container is not running."
                     }
+
+                    Write-Host "Frontend container is running."
 
                     Write-Host "Checking frontend HTTP response..."
 
