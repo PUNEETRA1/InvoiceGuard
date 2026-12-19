@@ -5,13 +5,13 @@ pipeline {
     options {
         timestamps()
         disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
     }
 
     environment {
         DOCKERHUB_USERNAME = 'prajwalachikkeri'
+        DOCKER_CREDENTIALS_ID = 'dockerhub-push'
         IMAGE_TAG = "${BUILD_NUMBER}"
-        BACKEND_IMAGE = 'prajwalachikkeri/invoiceguard-backend'
-        FRONTEND_IMAGE = 'prajwalachikkeri/invoiceguard-frontend'
     }
 
     stages {
@@ -19,7 +19,7 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
-                echo 'Source code downloaded successfully.'
+                echo 'Source code checkout completed.'
             }
         }
 
@@ -28,27 +28,17 @@ pipeline {
                 powershell '''
                     $ErrorActionPreference = "Stop"
 
-                    $python = "C:\\Users\\Admin\\AppData\\Local\\Python\\pythoncore-3.15-64\\python.exe"
-
-                    if (!(Test-Path $python)) {
-                        throw "Python executable not found: $python"
-                    }
+                    python --version
 
                     if (!(Test-Path ".venv\\Scripts\\python.exe")) {
-                        & $python -m venv .venv
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Virtual environment creation failed"
-                        }
+                        python -m venv .venv
                     }
 
                     & ".venv\\Scripts\\python.exe" -m pip install --upgrade pip
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Pip upgrade failed"
-                    }
-
                     & ".venv\\Scripts\\python.exe" -m pip install -r backend\\requirements.txt
+
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Backend dependency installation failed"
+                        throw "Python dependency installation failed."
                     }
                 '''
             }
@@ -62,7 +52,7 @@ pipeline {
                     & ".venv\\Scripts\\python.exe" -m pytest -v --tb=short backend
 
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Backend tests failed"
+                        throw "Backend tests failed."
                     }
                 '''
             }
@@ -73,16 +63,27 @@ pipeline {
                 powershell '''
                     $ErrorActionPreference = "Stop"
 
-                    docker build -t "${env:BACKEND_IMAGE}:${env:IMAGE_TAG}" -t "${env:BACKEND_IMAGE}:latest" -f backend/Dockerfile backend
-
+                    docker version
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Backend Docker build failed"
+                        throw "Docker is not available."
                     }
 
-                    docker build -t "${env:FRONTEND_IMAGE}:${env:IMAGE_TAG}" -t "${env:FRONTEND_IMAGE}:latest" -f frontend/Dockerfile frontend
+                    docker build `
+                        -t prajwalachikkeri/invoiceguard-backend:${env:IMAGE_TAG} `
+                        -t prajwalachikkeri/invoiceguard-backend:latest `
+                        ./backend
 
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Frontend Docker build failed"
+                        throw "Backend Docker build failed."
+                    }
+
+                    docker build `
+                        -t prajwalachikkeri/invoiceguard-frontend:${env:IMAGE_TAG} `
+                        -t prajwalachikkeri/invoiceguard-frontend:latest `
+                        ./frontend
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Frontend Docker build failed."
                     }
                 '''
             }
@@ -93,79 +94,41 @@ pipeline {
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-push',
-                        usernameVariable: 'DH_USER',
-                        passwordVariable: 'DH_PASS'
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASSWORD'
                     )
                 ]) {
                     powershell '''
                         $ErrorActionPreference = "Stop"
 
-                        $env:DOCKER_CONFIG = Join-Path $env:WORKSPACE ".docker-config"
-                        New-Item -ItemType Directory -Force -Path $env:DOCKER_CONFIG | Out-Null
+                        $env:DOCKER_PASSWORD |
+                            docker login --username $env:DOCKER_USER --password-stdin
 
-                        $scriptPath = Join-Path $env:WORKSPACE "docker_login_test.py"
-
-                        $pythonScript = @'
-import os
-import subprocess
-import sys
-
-result = subprocess.run(
-    [
-        "docker",
-        "login",
-        "--username",
-        os.environ["DH_USER"],
-        "--password-stdin"
-    ],
-    input=(os.environ["DH_PASS"] + "\\n").encode("utf-8")
-)
-
-sys.exit(result.returncode)
-'@
-
-                        [System.IO.File]::WriteAllText(
-                            $scriptPath,
-                            $pythonScript,
-                            [System.Text.Encoding]::ASCII
-                        )
-
-                        try {
-                            & ".venv\\Scripts\\python.exe" $scriptPath
-
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Docker Hub login failed"
-                            }
-
-                            Write-Host "Docker Hub login successful"
-
-                            docker push "${env:BACKEND_IMAGE}:${env:IMAGE_TAG}"
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Backend image push failed"
-                            }
-
-                            docker push "${env:BACKEND_IMAGE}:latest"
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Backend latest image push failed"
-                            }
-
-                            docker push "${env:FRONTEND_IMAGE}:${env:IMAGE_TAG}"
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Frontend image push failed"
-                            }
-
-                            docker push "${env:FRONTEND_IMAGE}:latest"
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Frontend latest image push failed"
-                            }
-
-                            Write-Host "Both Docker images pushed successfully"
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker Hub login failed."
                         }
-                        finally {
-                            docker logout 2>$null
-                            Remove-Item $env:DOCKER_CONFIG -Recurse -Force -ErrorAction SilentlyContinue
-                            Remove-Item $scriptPath -Force -ErrorAction SilentlyContinue
+
+                        docker push prajwalachikkeri/invoiceguard-backend:${env:IMAGE_TAG}
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Backend image push failed."
                         }
+
+                        docker push prajwalachikkeri/invoiceguard-backend:latest
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Backend latest image push failed."
+                        }
+
+                        docker push prajwalachikkeri/invoiceguard-frontend:${env:IMAGE_TAG}
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Frontend image push failed."
+                        }
+
+                        docker push prajwalachikkeri/invoiceguard-frontend:latest
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Frontend latest image push failed."
+                        }
+
+                        docker logout
                     '''
                 }
             }
@@ -176,15 +139,21 @@ sys.exit(result.returncode)
                 powershell '''
                     $ErrorActionPreference = "Stop"
 
-                    docker compose -p invoiceguard config
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Docker Compose configuration is invalid"
+                    if (!(Test-Path "docker-compose.yml") -and
+                        !(Test-Path "compose.yml")) {
+                        throw "Docker Compose file not found in project root."
                     }
 
-                    docker compose -p invoiceguard up -d --force-recreate --remove-orphans
+                    docker compose -p invoiceguard config
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Docker Compose configuration is invalid."
+                    }
+
+                    docker compose -p invoiceguard up -d --force-recreate --remove-orphans --wait --wait-timeout 180
 
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Docker Compose deployment failed"
+                        docker compose -p invoiceguard logs --tail 100
+                        throw "Docker Compose deployment failed."
                     }
 
                     docker compose -p invoiceguard ps
@@ -197,29 +166,32 @@ sys.exit(result.returncode)
                 powershell '''
                     $ErrorActionPreference = "Stop"
 
-                    $url = "http://127.0.0.1:8080/api/v1/health"
-                    $success = $false
+                    $backendStatus = docker inspect --format='{{.State.Health.Status}}' invoiceguard-backend 2>$null
 
-                    for ($i = 1; $i -le 30; $i++) {
-                        try {
-                            $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 5
-
-                            if ($response.StatusCode -eq 200) {
-                                Write-Host "InvoiceGuard health check successful"
-                                $success = $true
-                                break
-                            }
-                        }
-                        catch {
-                            Write-Host "Waiting for application... Attempt $i of 30"
-                            Start-Sleep -Seconds 5
-                        }
+                    if ($LASTEXITCODE -ne 0 -or $backendStatus -ne "healthy") {
+                        docker logs --tail 100 invoiceguard-backend
+                        throw "Backend container is not healthy."
                     }
 
-                    if (!$success) {
-                        docker compose -p invoiceguard logs --tail 100
-                        throw "Application health check failed"
+                    $frontendStatus = docker inspect --format='{{.State.Status}}' invoiceguard-frontend 2>$null
+
+                    if ($LASTEXITCODE -ne 0 -or $frontendStatus -ne "running") {
+                        docker logs --tail 100 invoiceguard-frontend
+                        throw "Frontend container is not running."
                     }
+
+                    $response = Invoke-WebRequest `
+                        -Uri "http://localhost:8080" `
+                        -UseBasicParsing `
+                        -TimeoutSec 20
+
+                    if ($response.StatusCode -ne 200) {
+                        throw "Frontend health check failed."
+                    }
+
+                    Write-Host "Backend is healthy."
+                    Write-Host "Frontend is running."
+                    Write-Host "InvoiceGuard application is available at http://localhost:8080"
                 '''
             }
         }
@@ -227,17 +199,16 @@ sys.exit(result.returncode)
 
     post {
         success {
-            echo 'InvoiceGuard pipeline completed successfully.'
-            echo 'Frontend: http://127.0.0.1:8080/'
-            echo 'Backend health: http://127.0.0.1:8080/api/v1/health'
+            echo 'SUCCESS: InvoiceGuard pipeline completed successfully.'
+            echo 'Application URL: http://localhost:8080'
         }
 
         failure {
-            echo 'InvoiceGuard pipeline failed. Check the failed stage in Jenkins.'
+            echo 'FAILED: InvoiceGuard pipeline failed. Check the failed stage console output.'
         }
 
         always {
-            echo 'Pipeline execution finished.'
+            echo 'InvoiceGuard pipeline execution finished.'
         }
     }
 }
