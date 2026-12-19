@@ -18,6 +18,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 echo '=== Stage 1: Checking out InvoiceGuard source code ==='
@@ -77,6 +78,7 @@ pipeline {
                                 for f in index.html login.html dashboard.html suppliers.html add-supplier.html invoices.html add-invoice.html invoice-details.html approvals.html reports.html users.html audit-logs.html; do
                                     test -f "$f" || { echo "Missing required HTML file: $f"; exit 1; }
                                 done
+
                                 if command -v node >/dev/null 2>&1; then
                                     for j in js/*.js; do
                                         node --check "$j" || exit 1
@@ -89,13 +91,20 @@ pipeline {
                         } else {
                             powershell '''
                                 $pages = @('index.html','login.html','dashboard.html','suppliers.html','add-supplier.html','invoices.html','add-invoice.html','invoice-details.html','approvals.html','reports.html','users.html','audit-logs.html')
+
                                 foreach ($p in $pages) {
-                                    if (-not (Test-Path $p)) { Write-Error "Missing required HTML file: $p"; exit 1 }
+                                    if (-not (Test-Path $p)) {
+                                        Write-Error "Missing required HTML file: $p"
+                                        exit 1
+                                    }
                                 }
+
                                 if (Get-Command node -ErrorAction SilentlyContinue) {
                                     Get-ChildItem js/*.js | ForEach-Object {
                                         node --check $_.FullName
-                                        if ($LASTEXITCODE -ne 0) { exit 1 }
+                                        if ($LASTEXITCODE -ne 0) {
+                                            exit 1
+                                        }
                                     }
                                     Write-Host "All JS files passed syntax check."
                                 } else {
@@ -130,11 +139,13 @@ pipeline {
         stage('Docker Hub Push') {
             when {
                 expression {
-                    return env.DOCKERHUB_USERNAME && env.DOCKERHUB_USERNAME != 'your-dockerhub-username'
+                    return env.DOCKERHUB_USERNAME &&
+                           env.DOCKERHUB_USERNAME != 'your-dockerhub-username'
                 }
             }
             steps {
                 echo '=== Stage 6: Authenticating and pushing images to Docker Hub ==='
+
                 withCredentials([usernamePassword(
                     credentialsId: "${DOCKERHUB_CREDS_ID}",
                     usernameVariable: 'DH_USER',
@@ -165,50 +176,63 @@ pipeline {
             }
         }
 
-        
-stage('Deployment') {
-    steps {
-        echo '=== Stage 7: Deploying with Docker Compose and checking health ==='
-        script {
-            if (isUnix()) {
-                sh """
-                    export DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
-                    export IMAGE_TAG=${IMAGE_TAG}
-                    docker compose -p invoiceguard up -d --build
-                    sleep 10
-                    curl -sf http://127.0.0.1:8080/api/v1/health
-                    curl -sfI http://127.0.0.1:8080/ | head -n 1
-                """
-            } else {
-                bat """
-                    set DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
-                    set IMAGE_TAG=${IMAGE_TAG}
-                    docker compose -p invoiceguard up -d --build
-                """
-                powershell '''
-                    Start-Sleep -Seconds 10
-                    $health = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/v1/health" -TimeoutSec 10
-                    if ($health.status -ne "ok") {
-                        Write-Error "Backend health check failed"
-                        exit 1
+        stage('Deployment') {
+            steps {
+                echo '=== Stage 7: Deploying with Docker Compose and checking health ==='
+
+                script {
+                    if (isUnix()) {
+                        sh """
+                            export DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
+                            export IMAGE_TAG=${IMAGE_TAG}
+
+                            docker compose -p invoiceguard up -d --build
+
+                            sleep 10
+
+                            curl -sf http://127.0.0.1:8080/api/v1/health
+                            curl -sfI http://127.0.0.1:8080/ | head -n 1
+                        """
+                    } else {
+                        bat """
+                            set DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
+                            set IMAGE_TAG=${IMAGE_TAG}
+
+                            docker compose -p invoiceguard up -d --build
+                        """
+
+                        powershell '''
+                            Start-Sleep -Seconds 10
+
+                            $health = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/v1/health" -TimeoutSec 10
+
+                            if ($health.status -ne "ok") {
+                                Write-Error "Backend health check failed"
+                                exit 1
+                            }
+
+                            $fe = Invoke-WebRequest -Uri "http://127.0.0.1:8080/" -UseBasicParsing -TimeoutSec 10
+
+                            if ($fe.StatusCode -ne 200) {
+                                Write-Error "Frontend health check failed"
+                                exit 1
+                            }
+
+                            Write-Host "Deployment health checks passed!"
+                        '''
                     }
-                    $fe = Invoke-WebRequest -Uri "http://127.0.0.1:8080/" -UseBasicParsing -TimeoutSec 10
-                    if ($fe.StatusCode -ne 200) {
-                        Write-Error "Frontend health check failed"
-                        exit 1
-                    }
-                    Write-Host "Deployment health checks passed!"
-                '''
+                }
             }
         }
     }
-}
 
-post {
-    success {
-        echo "InvoiceGuard pipeline succeeded (Build #${env.BUILD_NUMBER})."
-    }
-    failure {
-        echo "InvoiceGuard pipeline FAILED (Build #${env.BUILD_NUMBER}). Review stage logs above."
+    post {
+        success {
+            echo "InvoiceGuard pipeline succeeded (Build #${env.BUILD_NUMBER})."
+        }
+
+        failure {
+            echo "InvoiceGuard pipeline FAILED (Build #${env.BUILD_NUMBER}). Review stage logs above."
+        }
     }
 }
