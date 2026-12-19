@@ -36,6 +36,8 @@ pipeline {
                     .venv\\Scripts\\python.exe -m pip install --upgrade pip
 
                     .venv\\Scripts\\python.exe -m pip install -r backend\\requirements.txt
+
+                    if errorlevel 1 exit /b 1
                 '''
             }
         }
@@ -46,6 +48,8 @@ pipeline {
 
                 bat '''
                     .venv\\Scripts\\python.exe -m pytest -v --tb=short backend
+
+                    if errorlevel 1 exit /b 1
                 '''
             }
         }
@@ -98,6 +102,8 @@ pipeline {
                     docker build -t "%FRONTEND_IMAGE%:%IMAGE_TAG%" -t "%FRONTEND_IMAGE%:latest" ./frontend
 
                     if errorlevel 1 exit /b 1
+
+                    echo Docker images built successfully
                 '''
             }
         }
@@ -114,34 +120,56 @@ pipeline {
                     )
                 ]) {
                     powershell '''
+                        $ErrorActionPreference = "Stop"
+
                         if ($env:DH_USER -ne $env:DOCKERHUB_USERNAME) {
-                            Write-Error "Docker Hub username does not match Jenkinsfile username"
-                            exit 1
+                            throw "Docker Hub username does not match"
                         }
 
-                        $env:DH_PASS | docker login -u $env:DH_USER --password-stdin
-
-                        if ($LASTEXITCODE -ne 0) {
-                            exit 1
+                        if ([string]::IsNullOrWhiteSpace($env:DH_PASS)) {
+                            throw "Docker Hub password is empty"
                         }
+
+                        Write-Host "Docker Hub username verified"
+
+                        $env:DOCKER_CONFIG = Join-Path $env:WORKSPACE ".docker-config"
+
+                        New-Item -ItemType Directory -Force -Path $env:DOCKER_CONFIG | Out-Null
 
                         try {
+                            $env:DH_PASS | docker login --username $env:DH_USER --password-stdin
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker Hub login failed"
+                            }
+
+                            Write-Host "Docker Hub login successful"
+
                             docker push "$env:BACKEND_IMAGE`:$env:IMAGE_TAG"
-                            if ($LASTEXITCODE -ne 0) { exit 1 }
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Backend image push failed"
+                            }
 
                             docker push "$env:BACKEND_IMAGE`:latest"
-                            if ($LASTEXITCODE -ne 0) { exit 1 }
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Backend latest push failed"
+                            }
 
                             docker push "$env:FRONTEND_IMAGE`:$env:IMAGE_TAG"
-                            if ($LASTEXITCODE -ne 0) { exit 1 }
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Frontend image push failed"
+                            }
 
                             docker push "$env:FRONTEND_IMAGE`:latest"
-                            if ($LASTEXITCODE -ne 0) { exit 1 }
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Frontend latest push failed"
+                            }
 
                             Write-Host "All Docker images pushed successfully"
                         }
                         finally {
                             docker logout
+                            Remove-Item -Path $env:DOCKER_CONFIG -Recurse -Force -ErrorAction SilentlyContinue
                         }
                     '''
                 }
