@@ -10,7 +10,7 @@ pipeline {
 
         IMAGE_TAG = "${BUILD_NUMBER}"
 
-        DOCKERHUB_CREDS_ID = 'dockerhub-credentials'
+        DOCKERHUB_CREDS_ID = 'dockerhub-push'
 
         PYTHON_EXE = 'C:\\Users\\Admin\\AppData\\Local\\Python\\pythoncore-3.15-64\\python.exe'
     }
@@ -114,7 +114,7 @@ pipeline {
 
                 withCredentials([
                     usernamePassword(
-                        credentialsId: 'dockerhub-credentials',
+                        credentialsId: 'dockerhub-push',
                         usernameVariable: 'DH_USER',
                         passwordVariable: 'DH_PASS'
                     )
@@ -180,7 +180,7 @@ pipeline {
 
                 withCredentials([
                     usernamePassword(
-                        credentialsId: 'dockerhub-credentials',
+                        credentialsId: 'dockerhub-push',
                         usernameVariable: 'DH_USER',
                         passwordVariable: 'DH_PASS'
                     )
