@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -131,25 +132,26 @@ pipeline {
                         $ErrorActionPreference = "Stop"
 
                         $dockerUser = $env:DOCKER_USER.Trim()
-                        $dockerPassword = $env:DOCKER_PASSWORD.Trim()
+                        $dockerPassword = $env:DOCKER_PASSWORD
 
                         if ([string]::IsNullOrWhiteSpace($dockerUser)) {
-                            throw "Docker Hub username was not supplied."
+                            throw "Docker Hub username is missing."
                         }
 
-                        if ([string]::IsNullOrWhiteSpace($dockerPassword)) {
-                            throw "Docker Hub token was not supplied."
+                        if ([string]::IsNullOrEmpty($dockerPassword)) {
+                            throw "Docker Hub token is missing."
                         }
 
                         if ($dockerUser -ne $env:DOCKERHUB_USERNAME) {
-                            throw "Docker Hub username does not match."
+                            throw "Docker Hub username mismatch."
                         }
 
-                        Write-Host "Docker Hub credential binding verified."
-                        Write-Host "Logging in to Docker Hub..."
+                        Write-Host "Docker Hub credentials loaded."
+
+                        $dockerPath = (Get-Command docker.exe -ErrorAction Stop).Source
 
                         $processInfo = New-Object System.Diagnostics.ProcessStartInfo
-                        $processInfo.FileName = "docker"
+                        $processInfo.FileName = $dockerPath
                         $processInfo.Arguments = "login --username `"$dockerUser`" --password-stdin"
                         $processInfo.UseShellExecute = $false
                         $processInfo.RedirectStandardInput = $true
@@ -157,67 +159,53 @@ pipeline {
                         $processInfo.RedirectStandardError = $true
                         $processInfo.CreateNoWindow = $true
 
-                        $loginProcess = New-Object System.Diagnostics.Process
-                        $loginProcess.StartInfo = $processInfo
+                        $process = New-Object System.Diagnostics.Process
+                        $process.StartInfo = $processInfo
 
-                        if (!$loginProcess.Start()) {
-                            throw "Could not start Docker login."
+                        if (!$process.Start()) {
+                            throw "Unable to start Docker login."
                         }
 
-                        $tokenBytes = [System.Text.Encoding]::UTF8.GetBytes($dockerPassword + "`n")
+                        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+                        $stderrTask = $process.StandardError.ReadToEndAsync()
 
-                        $loginProcess.StandardInput.BaseStream.Write(
-                            $tokenBytes,
-                            0,
-                            $tokenBytes.Length
-                        )
+                        $process.StandardInput.WriteLine($dockerPassword)
+                        $process.StandardInput.Close()
 
-                        $loginProcess.StandardInput.Close()
+                        $process.WaitForExit()
 
-                        $loginOutput = $loginProcess.StandardOutput.ReadToEnd()
-                        $loginError = $loginProcess.StandardError.ReadToEnd()
+                        $stdout = $stdoutTask.Result
+                        $stderr = $stderrTask.Result
 
-                        $loginProcess.WaitForExit()
-
-                        if ($loginOutput) {
-                            Write-Host $loginOutput
+                        if ($stdout) {
+                            Write-Host $stdout
                         }
 
-                        if ($loginProcess.ExitCode -ne 0) {
-                            if ($loginError) {
-                                Write-Host $loginError
-                            }
-
-                            throw "Docker Hub authentication failed."
+                        if ($process.ExitCode -ne 0) {
+                            Write-Host $stderr
+                            throw "Docker Hub login failed. Exit code: $($process.ExitCode)"
                         }
 
                         Write-Host "Docker Hub login successful."
 
-                        docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}"
+                        $images = @(
+                            "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}",
+                            "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:latest",
+                            "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}",
+                            "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:latest"
+                        )
 
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Backend version image push failed."
+                        foreach ($image in $images) {
+                            Write-Host "Pushing image: $image"
+
+                            docker push $image
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker push failed for $image"
+                            }
                         }
 
-                        docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:latest"
-
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Backend latest image push failed."
-                        }
-
-                        docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}"
-
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Frontend version image push failed."
-                        }
-
-                        docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:latest"
-
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Frontend latest image push failed."
-                        }
-
-                        Write-Host "Docker Hub push completed successfully."
+                        Write-Host "All Docker images pushed successfully."
 
                         docker logout
                     '''
