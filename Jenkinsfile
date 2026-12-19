@@ -165,45 +165,50 @@ pipeline {
             }
         }
 
-        stage('Deployment') {
-            steps {
-                echo '=== Stage 7: Deploying with Docker Compose and checking health ==='
-                script {
-                    if (isUnix()) {
-                        sh """
-                            export DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
-                            export IMAGE_TAG=${IMAGE_TAG}
-                            docker compose up -d --build
-                            sleep 10
-                            curl -sf http://127.0.0.1:8080/api/v1/health
-                            curl -sfI http://127.0.0.1:8080/ | head -n 1
-                        """
-                    } else {
-                        bat """
-                            set DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
-                            set IMAGE_TAG=${IMAGE_TAG}
-                            docker compose up -d --build
-                        """
-                        powershell '''
-                            Start-Sleep -Seconds 10
-                            $health = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/v1/health" -TimeoutSec 10
-                            if ($health.status -ne "ok") { Write-Error "Backend health check failed"; exit 1 }
-                            $fe = Invoke-WebRequest -Uri "http://127.0.0.1:8080/" -UseBasicParsing -TimeoutSec 10
-                            if ($fe.StatusCode -ne 200) { Write-Error "Frontend health check failed"; exit 1 }
-                            Write-Host "Deployment health checks passed!"
-                        '''
+        
+stage('Deployment') {
+    steps {
+        echo '=== Stage 7: Deploying with Docker Compose and checking health ==='
+        script {
+            if (isUnix()) {
+                sh """
+                    export DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
+                    export IMAGE_TAG=${IMAGE_TAG}
+                    docker compose -p invoiceguard up -d --build
+                    sleep 10
+                    curl -sf http://127.0.0.1:8080/api/v1/health
+                    curl -sfI http://127.0.0.1:8080/ | head -n 1
+                """
+            } else {
+                bat """
+                    set DOCKERHUB_USERNAME=${DOCKERHUB_USERNAME}
+                    set IMAGE_TAG=${IMAGE_TAG}
+                    docker compose -p invoiceguard up -d --build
+                """
+                powershell '''
+                    Start-Sleep -Seconds 10
+                    $health = Invoke-RestMethod -Uri "http://127.0.0.1:8080/api/v1/health" -TimeoutSec 10
+                    if ($health.status -ne "ok") {
+                        Write-Error "Backend health check failed"
+                        exit 1
                     }
-                }
+                    $fe = Invoke-WebRequest -Uri "http://127.0.0.1:8080/" -UseBasicParsing -TimeoutSec 10
+                    if ($fe.StatusCode -ne 200) {
+                        Write-Error "Frontend health check failed"
+                        exit 1
+                    }
+                    Write-Host "Deployment health checks passed!"
+                '''
             }
         }
     }
+}
 
-    post {
-        success {
-            echo "InvoiceGuard pipeline succeeded (Build #${env.BUILD_NUMBER})."
-        }
-        failure {
-            echo "InvoiceGuard pipeline FAILED (Build #${env.BUILD_NUMBER}). Review stage logs above."
-        }
+post {
+    success {
+        echo "InvoiceGuard pipeline succeeded (Build #${env.BUILD_NUMBER})."
+    }
+    failure {
+        echo "InvoiceGuard pipeline FAILED (Build #${env.BUILD_NUMBER}). Review stage logs above."
     }
 }
