@@ -1,0 +1,48 @@
+/* Responsive Breakpoints */
+@media (max-width: 991.98px) {
+  .login-wrapper {
+    grid-template-columns: 1fr;
+  }
+
+  .login-brand-panel {
+    padding: 2rem;
+  }
+
+  .ig-sidebar {
+    transform: translateX(-100%);
+  }
+
+  .ig-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar-backdrop.show {
+    display: block;
+  }
+
+  .app-main {
+    margin-left: 0;
+  }
+
+  .ig-topbar {
+    padding: 0 1rem;
+  }
+
+  .app-content {
+    padding: 1.15rem 1rem 1.75rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .login-card {
+    padding: 1.6rem;
+  }
+
+  .kpi-value {
+    font-size: 1.4rem;
+  }
+
+  .topbar-user-meta {
+    display: none !important;
+  }
+}

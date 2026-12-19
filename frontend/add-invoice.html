@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Submit Invoice — InvoiceGuard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/forms.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarMount"></div>
+    <div class="app-main">
+      <div id="topbarMount"></div>
+      <main class="app-content">
+        <div class="mb-3">
+          <a href="invoices.html" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Invoices</a>
+        </div>
+
+        <div id="invoiceFormAlert" class="alert d-none mb-3"></div>
+
+        <form id="addInvoiceForm">
+          <div class="ig-card mb-3">
+            <div class="ig-card-header">
+              <h2 class="ig-card-title"><i class="bi bi-file-earmark-plus text-primary me-2"></i>Invoice Header Details</h2>
+            </div>
+            <div class="ig-card-body">
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label for="invoiceNumber" class="form-label">Invoice Number <span class="text-danger">*</span></label>
+                  <input type="text" class="form-control text-mono" id="invoiceNumber" placeholder="e.g., INV-2026-101" required>
+                  <div class="form-text">Checked case-insensitively per supplier for duplicates.</div>
+                </div>
+                <div class="col-md-5">
+                  <label for="supplierSelect" class="form-label">Supplier <span class="text-danger">*</span></label>
+                  <select class="form-select" id="supplierSelect" required>
+                    <option value="">Select supplier...</option>
+                  </select>
+                </div>
+                <div class="col-md-3">
+                  <label for="currencySelect" class="form-label">Currency</label>
+                  <select class="form-select" id="currencySelect">
+                    <option value="INR" selected>INR (₹)</option>
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label for="invoiceDate" class="form-label">Invoice Date <span class="text-danger">*</span></label>
+                  <input type="date" class="form-control" id="invoiceDate" required>
+                </div>
+                <div class="col-md-4">
+                  <label for="dueDate" class="form-label">Due Date <span class="text-danger">*</span></label>
+                  <input type="date" class="form-control" id="dueDate" required>
+                </div>
+                <div class="col-md-4">
+                  <label for="invoiceAttachment" class="form-label">Attachment (optional)</label>
+                  <input type="file" class="form-control" id="invoiceAttachment" accept=".pdf,.png,.jpg,.jpeg">
+                  <div class="form-text">PDF, PNG, or JPEG up to 5 MB (stored for record keeping).</div>
+                </div>
+                <div class="col-12">
+                  <label for="invoiceDescription" class="form-label">Description / Notes</label>
+                  <textarea class="form-control" id="invoiceDescription" rows="2" placeholder="Purchase order reference or summary of goods/services..."></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ig-card mb-3">
+            <div class="ig-card-header">
+              <h2 class="ig-card-title"><i class="bi bi-list-ul text-primary me-2"></i>Invoice Line Items</h2>
+              <button type="button" id="addLineItemBtn" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-plus-circle me-1"></i>Add Line Item
+              </button>
+            </div>
+            <div class="ig-card-body">
+              <div class="table-responsive">
+                <table class="table table-borderless line-items-table mb-0">
+                  <thead>
+                    <tr class="small text-muted text-uppercase border-bottom">
+                      <th>Description</th>
+                      <th>Qty</th>
+                      <th>Unit Price</th>
+                      <th>Tax Rate (%)</th>
+                      <th class="text-end">Line Total</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="lineItemsBody"></tbody>
+                </table>
+              </div>
+
+              <div class="row g-3 mt-3 pt-3 border-top align-items-end">
+                <div class="col-md-6">
+                  <label for="declaredGrandTotal" class="form-label">Supplier-Stated Grand Total (optional verification test)</label>
+                  <input type="number" step="0.01" min="0" class="form-control" id="declaredGrandTotal" placeholder="Leave blank to match calculated total">
+                  <div class="form-text">If entered and different from the calculated total by &gt; 0.05, the verification engine flags <em>Amount Mismatch – Manual Review Required</em>.</div>
+                </div>
+                <div class="col-md-6">
+                  <div class="totals-summary-box">
+                    <div class="totals-row"><span>Taxable Subtotal</span><span id="calcSubtotal" class="fw-semibold">₹0.00</span></div>
+                    <div class="totals-row"><span>Total Tax (GST)</span><span id="calcTax" class="fw-semibold">₹0.00</span></div>
+                    <div class="totals-row grand"><span>Calculated Grand Total</span><span id="calcGrandTotal">₹0.00</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 justify-content-end">
+            <a href="invoices.html" class="btn btn-light">Cancel</a>
+            <button type="submit" id="saveDraftBtn" class="btn btn-outline-secondary">
+              <i class="bi bi-save me-1"></i>Save as Draft
+            </button>
+            <button type="submit" id="submitVerifyBtn" class="btn btn-ig-primary">
+              <i class="bi bi-shield-check me-1"></i>Submit &amp; Run Verification
+            </button>
+          </div>
+        </form>
+        <div id="footerMount"></div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/invoices.js"></script>
+</body>
+</html>

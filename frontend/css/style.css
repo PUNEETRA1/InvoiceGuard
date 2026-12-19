@@ -1,0 +1,230 @@
+/* InvoiceGuard Core Design System */
+:root {
+  --ig-primary: #2563eb;
+  --ig-primary-hover: #1d4ed8;
+  --ig-primary-soft: #eff6ff;
+  --ig-accent: #10b981;
+  --ig-accent-soft: #ecfdf5;
+  --ig-warning: #f59e0b;
+  --ig-warning-soft: #fffbeb;
+  --ig-danger: #ef4444;
+  --ig-danger-soft: #fef2f2;
+  --ig-info: #0284c7;
+  --ig-info-soft: #f0f9ff;
+  --ig-purple: #7c3aed;
+  --ig-purple-soft: #f5f3ff;
+
+  --ig-sidebar-bg: #0f172a;
+  --ig-sidebar-hover: #1e293b;
+  --ig-sidebar-active: rgba(37, 99, 235, 0.22);
+  --ig-sidebar-text: #cbd5e1;
+  --ig-sidebar-width: 260px;
+
+  --ig-bg: #f4f6f9;
+  --ig-surface: #ffffff;
+  --ig-border: #e2e8f0;
+  --ig-text: #0f172a;
+  --ig-text-muted: #64748b;
+  --ig-radius: 12px;
+  --ig-radius-sm: 8px;
+  --ig-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ig-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--ig-bg);
+  color: var(--ig-text);
+  font-size: 0.925rem;
+  line-height: 1.5;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  text-decoration: none;
+}
+
+/* Login Page */
+.login-wrapper {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  background: var(--ig-surface);
+}
+
+.login-brand-panel {
+  background: linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #0f3a6d 100%);
+  color: #ffffff;
+  padding: 3.5rem 4rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-brand-panel::after {
+  content: "";
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.25) 0%, transparent 70%);
+  bottom: -140px;
+  right: -120px;
+  pointer-events: none;
+}
+
+.login-feature-item {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+}
+
+.login-feature-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #34d399;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.login-form-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem;
+  background: var(--ig-bg);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 430px;
+  background: var(--ig-surface);
+  border: 1px solid var(--ig-border);
+  border-radius: 16px;
+  padding: 2.5rem;
+  box-shadow: var(--ig-shadow-md);
+}
+
+.demo-credentials-box {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  font-size: 0.8rem;
+}
+
+.demo-fill-btn {
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+}
+
+/* Status Badges */
+.ig-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.ig-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge-draft { background: #f1f5f9; color: #475569; }
+.badge-submitted { background: var(--ig-info-soft); color: var(--ig-info); }
+.badge-pending-approval { background: var(--ig-warning-soft); color: #b45309; }
+.badge-needs-review { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+.badge-approved { background: var(--ig-accent-soft); color: #047857; }
+.badge-paid { background: var(--ig-purple-soft); color: #6d28d9; }
+.badge-rejected, .badge-failed { background: var(--ig-danger-soft); color: #b91c1c; }
+.badge-passed, .badge-active { background: var(--ig-accent-soft); color: #047857; }
+.badge-warning { background: var(--ig-warning-soft); color: #b45309; }
+.badge-inactive, .badge-not-verified { background: #f1f5f9; color: #64748b; }
+.badge-role-admin { background: #fee2e2; color: #991b1b; }
+.badge-role-finance { background: #dbeafe; color: #1e40af; }
+.badge-role-approver { background: #dcfce7; color: #166534; }
+
+/* Buttons & Utility */
+.btn-ig-primary {
+  background: var(--ig-primary);
+  border-color: var(--ig-primary);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.btn-ig-primary:hover {
+  background: var(--ig-primary-hover);
+  border-color: var(--ig-primary-hover);
+  color: #ffffff;
+}
+
+.ig-disclaimer {
+  font-size: 0.78rem;
+  color: var(--ig-text-muted);
+  background: #f8fafc;
+  border-left: 3px solid var(--ig-info);
+  padding: 0.65rem 0.9rem;
+  border-radius: 0 6px 6px 0;
+}
+
+.toast-container-fixed {
+  position: fixed;
+  top: 1.25rem;
+  right: 1.25rem;
+  z-index: 1090;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: 390px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 2.75rem 1.5rem;
+  color: var(--ig-text-muted);
+}
+
+.empty-state i {
+  font-size: 2.4rem;
+  color: #cbd5e1;
+  display: block;
+  margin-bottom: 0.6rem;
+}
+
+.ig-footer {
+  margin-top: 2rem;
+  padding: 1rem 0 0.5rem;
+  border-top: 1px solid var(--ig-border);
+  font-size: 0.78rem;
+  color: var(--ig-text-muted);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.text-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+}

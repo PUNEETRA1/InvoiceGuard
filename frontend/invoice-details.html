@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice Details — InvoiceGuard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/forms.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarMount"></div>
+    <div class="app-main">
+      <div id="topbarMount"></div>
+      <main class="app-content" id="invoiceDetailsContainer">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a href="invoices.html" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+            <h2 class="h5 fw-bold mb-0 text-mono" id="invHeadingNumber">Loading...</h2>
+            <span id="invHeadingStatus"></span>
+            <span id="invHeadingVerif"></span>
+          </div>
+          <div class="d-flex flex-wrap gap-2" id="invoiceActionButtons"></div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-5">
+            <div class="ig-card h-100">
+              <div class="ig-card-header"><h3 class="ig-card-title"><i class="bi bi-building text-primary me-2"></i>Supplier Details</h3></div>
+              <div class="ig-card-body" id="invSupplierInfo">Loading...</div>
+            </div>
+          </div>
+          <div class="col-md-7">
+            <div class="ig-card h-100">
+              <div class="ig-card-header">
+                <h3 class="ig-card-title"><i class="bi bi-info-circle text-primary me-2"></i>Invoice Metadata</h3>
+                <div id="invAttachmentArea"></div>
+              </div>
+              <div class="ig-card-body" id="invMetaInfo">Loading...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Automatic Verification Results -->
+        <div class="ig-card mb-3">
+          <div class="ig-card-header">
+            <h3 class="ig-card-title"><i class="bi bi-shield-check text-success me-2"></i>Automatic Verification Results</h3>
+            <span class="small text-muted">Evaluated by backend verification engine</span>
+          </div>
+          <div class="ig-card-body" id="verificationResultsList">Loading verification checks...</div>
+        </div>
+
+        <!-- Line Items -->
+        <div class="ig-card mb-3">
+          <div class="ig-card-header"><h3 class="ig-card-title"><i class="bi bi-list-check text-primary me-2"></i>Line Items &amp; Calculation</h3></div>
+          <div class="table-responsive">
+            <table class="table ig-table">
+              <thead>
+                <tr>
+                  <th>Description</th>
+                  <th class="text-end">Qty</th>
+                  <th class="text-end">Unit Price</th>
+                  <th class="text-end">Tax %</th>
+                  <th class="text-end">Taxable</th>
+                  <th class="text-end">Tax Amt</th>
+                  <th class="text-end">Total</th>
+                </tr>
+              </thead>
+              <tbody id="invItemsBody"></tbody>
+            </table>
+          </div>
+          <div class="ig-card-body border-top d-flex flex-column align-items-end">
+            <div style="width:100%;max-width:340px;">
+              <div class="totals-row"><span>Subtotal</span><span id="invSubtotal">—</span></div>
+              <div class="totals-row"><span>Tax Amount</span><span id="invTax">—</span></div>
+              <div class="totals-row grand"><span>Grand Total</span><span id="invGrandTotal">—</span></div>
+              <div id="invDeclaredNote" class="small text-end mt-2 d-none"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Approval History -->
+        <div class="ig-card">
+          <div class="ig-card-header"><h3 class="ig-card-title"><i class="bi bi-clock-history text-primary me-2"></i>Approval &amp; Status History</h3></div>
+          <div class="table-responsive">
+            <table class="table ig-table">
+              <thead>
+                <tr>
+                  <th>Reviewed By</th>
+                  <th>Decision</th>
+                  <th>Comments / Reason</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="approvalHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="footerMount"></div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/verification.js"></script>
+</body>
+</html>

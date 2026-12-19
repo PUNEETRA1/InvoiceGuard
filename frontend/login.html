@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — InvoiceGuard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/forms.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <div class="login-wrapper">
+    <section class="login-brand-panel">
+      <div>
+        <div class="d-flex align-items-center gap-3 mb-5">
+          <img src="assets/logo.svg" alt="InvoiceGuard" width="46" height="46">
+          <div>
+            <div class="fs-3 fw-bold lh-1">InvoiceGuard</div>
+            <div class="small text-info text-uppercase" style="letter-spacing:0.1em;">Enterprise Verification Suite</div>
+          </div>
+        </div>
+        <h2 class="fw-bold mb-3" style="font-size:2rem;line-height:1.2;">Automated Invoice Verification &amp; Approval Control</h2>
+        <p class="text-white-50 mb-4" style="max-width:480px;">
+          Eliminate duplicate billing, verify Decimal-accurate tax calculations, enforce segregation of duties, and maintain an immutable audit trail.
+        </p>
+
+        <div class="login-feature-item">
+          <div class="login-feature-icon"><i class="bi bi-copy"></i></div>
+          <div>
+            <div class="fw-semibold">Duplicate Invoice Detection</div>
+            <div class="small text-white-50">Case-insensitive, normalized checks per supplier with database uniqueness constraints.</div>
+          </div>
+        </div>
+        <div class="login-feature-item">
+          <div class="login-feature-icon"><i class="bi bi-calculator"></i></div>
+          <div>
+            <div class="fw-semibold">Precision Amount &amp; GST Checks</div>
+            <div class="small text-white-50">Server-side Python Decimal verification flags arithmetic mismatches for manual review.</div>
+          </div>
+        </div>
+        <div class="login-feature-item">
+          <div class="login-feature-icon"><i class="bi bi-shield-check"></i></div>
+          <div>
+            <div class="fw-semibold">Role-Based Approval Workflow</div>
+            <div class="small text-white-50">Enforced backend RBAC with self-approval prevention and full audit logging.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="small text-white-50 mt-4 pt-3 border-top border-secondary">
+        Notice: InvoiceGuard is a verification &amp; workflow support tool. It does not guarantee external invoice authenticity or process real bank payments.
+      </div>
+    </section>
+
+    <section class="login-form-panel">
+      <div class="login-card">
+        <div class="text-center mb-4">
+          <img src="assets/logo.svg" alt="InvoiceGuard" width="44" height="44" class="d-lg-none mb-2">
+          <h1 class="h4 fw-bold mb-1">Welcome Back</h1>
+          <p class="text-muted small mb-0">Sign in to access your InvoiceGuard workspace</p>
+        </div>
+
+        <div id="loginAlert" class="alert alert-danger small d-none" role="alert"></div>
+
+        <form id="loginForm" novalidate>
+          <div class="mb-3">
+            <label for="emailInput" class="form-label">Work Email</label>
+            <div class="input-group">
+              <span class="input-group-text bg-white"><i class="bi bi-envelope text-muted"></i></span>
+              <input type="email" class="form-control" id="emailInput" placeholder="name@invoiceguard.local" required autocomplete="username">
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label for="passwordInput" class="form-label">Password</label>
+            <div class="input-group">
+              <span class="input-group-text bg-white"><i class="bi bi-lock text-muted"></i></span>
+              <input type="password" class="form-control" id="passwordInput" placeholder="Enter password" required autocomplete="current-password">
+            </div>
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="btn btn-ig-primary w-100 py-2">
+            <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+          </button>
+        </form>
+
+        <div class="demo-credentials-box mt-4">
+          <div class="fw-semibold text-secondary mb-2">
+            <i class="bi bi-info-circle me-1"></i>Local Demo Accounts (after seeding)
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-danger demo-fill-btn" data-demo-email="admin@invoiceguard.local" data-demo-password="Admin@123">Fill Admin</button>
+            <button type="button" class="btn btn-outline-primary demo-fill-btn" data-demo-email="finance@invoiceguard.local" data-demo-password="Finance@123">Fill Finance</button>
+            <button type="button" class="btn btn-outline-success demo-fill-btn" data-demo-email="approver@invoiceguard.local" data-demo-password="Approver@123">Fill Approver</button>
+          </div>
+          <div class="text-muted mt-2" style="font-size:0.72rem;">For local academic demonstration only. Never use demo passwords in production.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+</body>
+</html>

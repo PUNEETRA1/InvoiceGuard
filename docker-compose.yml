@@ -1,0 +1,63 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USERNAME:-invoiceguard}/invoiceguard-backend:${IMAGE_TAG:-latest}
+    container_name: invoiceguard-backend
+    restart: unless-stopped
+    environment:
+      FLASK_ENV: ${FLASK_ENV:-production}
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-env-file}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-jwt-in-env-file}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-120}
+      DATABASE_URL: sqlite:////app/data/invoiceguard.db
+      UPLOAD_FOLDER: /app/uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      AMOUNT_TOLERANCE: ${AMOUNT_TOLERANCE:-0.05}
+      ALLOW_FINANCE_SUPPLIER_CREATE: ${ALLOW_FINANCE_SUPPLIER_CREATE:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+    volumes:
+      - invoiceguard_db:/app/data
+      - invoiceguard_uploads:/app/uploads
+    networks:
+      - invoiceguard_net
+    expose:
+      - "5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USERNAME:-invoiceguard}/invoiceguard-frontend:${IMAGE_TAG:-latest}
+    container_name: invoiceguard-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - invoiceguard_net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  invoiceguard_db:
+    name: invoiceguard_db_data
+  invoiceguard_uploads:
+    name: invoiceguard_uploads_data
+
+networks:
+  invoiceguard_net:
+    driver: bridge

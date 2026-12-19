@@ -1,0 +1,319 @@
+/* Enterprise Dashboard Shell, Sidebar, KPI Cards & Tables */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.ig-sidebar {
+  width: var(--ig-sidebar-width);
+  background: var(--ig-sidebar-bg);
+  color: var(--ig-sidebar-text);
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1030;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.25s ease;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.35rem 1.35rem 1.15rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.sidebar-brand img {
+  width: 34px;
+  height: 34px;
+}
+
+.sidebar-brand-title {
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.sidebar-brand-sub {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 0.75rem;
+}
+
+.sidebar-section-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #64748b;
+  font-weight: 600;
+  padding: 0.65rem 0.85rem 0.35rem;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: 8px;
+  color: var(--ig-sidebar-text);
+  font-size: 0.89rem;
+  font-weight: 500;
+  margin-bottom: 0.2rem;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-link i {
+  font-size: 1.05rem;
+  width: 20px;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.sidebar-link:hover {
+  background: var(--ig-sidebar-hover);
+  color: #ffffff;
+}
+
+.sidebar-link.active {
+  background: var(--ig-sidebar-active);
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #3b82f6;
+}
+
+.sidebar-footer {
+  padding: 0.9rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.82rem;
+}
+
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  z-index: 1025;
+}
+
+/* Main Area */
+.app-main {
+  flex: 1;
+  margin-left: var(--ig-sidebar-width);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ig-topbar {
+  height: 68px;
+  background: var(--ig-surface);
+  border-bottom: 1px solid var(--ig-border);
+  padding: 0 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.topbar-title {
+  font-size: 1.18rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--ig-text);
+  letter-spacing: -0.015em;
+}
+
+.topbar-subtitle {
+  font-size: 0.78rem;
+  color: var(--ig-text-muted);
+  margin: 0;
+}
+
+.user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563eb, #10b981);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.app-content {
+  padding: 1.65rem 1.75rem 2rem;
+  flex: 1;
+}
+
+/* KPI Stat Cards */
+.kpi-card {
+  background: var(--ig-surface);
+  border: 1px solid var(--ig-border);
+  border-radius: var(--ig-radius);
+  padding: 1.2rem 1.25rem;
+  box-shadow: var(--ig-shadow-sm);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ig-shadow-md);
+}
+
+.kpi-label {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--ig-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kpi-value {
+  font-size: 1.68rem;
+  font-weight: 700;
+  color: var(--ig-text);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-top: 0.35rem;
+}
+
+.kpi-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.kpi-icon-blue { background: var(--ig-primary-soft); color: var(--ig-primary); }
+.kpi-icon-green { background: var(--ig-accent-soft); color: var(--ig-accent); }
+.kpi-icon-amber { background: var(--ig-warning-soft); color: #d97706; }
+.kpi-icon-red { background: var(--ig-danger-soft); color: var(--ig-danger); }
+.kpi-icon-purple { background: var(--ig-purple-soft); color: var(--ig-purple); }
+.kpi-icon-sky { background: var(--ig-info-soft); color: var(--ig-info); }
+
+/* Surface Cards */
+.ig-card {
+  background: var(--ig-surface);
+  border: 1px solid var(--ig-border);
+  border-radius: var(--ig-radius);
+  box-shadow: var(--ig-shadow-sm);
+}
+
+.ig-card-header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--ig-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.ig-card-title {
+  font-size: 0.98rem;
+  font-weight: 600;
+  margin: 0;
+  color: var(--ig-text);
+}
+
+.ig-card-body {
+  padding: 1.25rem;
+}
+
+/* Tables */
+.ig-table {
+  margin-bottom: 0;
+  font-size: 0.87rem;
+}
+
+.ig-table thead th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--ig-border);
+  padding: 0.8rem 1rem;
+  white-space: nowrap;
+}
+
+.ig-table tbody td {
+  padding: 0.82rem 1rem;
+  vertical-align: middle;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.ig-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+/* Activity feed */
+.activity-item {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.72rem 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.activity-item:last-child {
+  border-bottom: none;
+}
+
+.activity-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ig-primary);
+  margin-top: 0.45rem;
+  flex-shrink: 0;
+}
+
+.chart-container {
+  position: relative;
+  height: 270px;
+  width: 100%;
+}
+
+/* Verification check cards */
+.check-card {
+  border: 1px solid var(--ig-border);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  background: #ffffff;
+}
+
+.check-card.check-passed { border-left: 4px solid var(--ig-accent); }
+.check-card.check-failed { border-left: 4px solid var(--ig-danger); background: #fffafb; }
+.check-card.check-warning { border-left: 4px solid var(--ig-warning); background: #fffdf5; }
+.check-card.check-review { border-left: 4px solid #ea580c; background: #fffaf5; }

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InvoiceGuard — Enterprise Invoice Verification</title>
+  <meta http-equiv="refresh" content="0; url=login.html">
+  <script>
+    const hasToken = sessionStorage.getItem("ig_access_token");
+    window.location.replace(hasToken ? "dashboard.html" : "login.html");
+  </script>
+</head>
+<body>
+  <p>Redirecting to <a href="login.html">InvoiceGuard</a>...</p>
+</body>
+</html>
