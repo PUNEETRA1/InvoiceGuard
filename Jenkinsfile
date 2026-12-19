@@ -1,4 +1,4 @@
-
+```groovy
 pipeline {
     agent any
 
@@ -28,13 +28,12 @@ pipeline {
                 powershell '''
                     $ErrorActionPreference = "Stop"
 
-                    Write-Host "Checking Python installation..."
-
                     if (!(Test-Path $env:PYTHON_EXE)) {
-                        throw "Python executable not found: $env:PYTHON_EXE"
+                        throw "Python executable not found."
                     }
 
                     & $env:PYTHON_EXE --version
+
                     if ($LASTEXITCODE -ne 0) {
                         throw "Python execution failed."
                     }
@@ -58,10 +57,10 @@ pipeline {
                     & $VENV_PYTHON -m pip install -r backend\\requirements.txt
 
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Python dependency installation failed."
+                        throw "Dependency installation failed."
                     }
 
-                    Write-Host "Python setup completed successfully."
+                    Write-Host "Python setup completed."
                 '''
             }
         }
@@ -71,15 +70,13 @@ pipeline {
                 powershell '''
                     $ErrorActionPreference = "Stop"
 
-                    Write-Host "Running backend tests..."
-
                     & ".venv\\Scripts\\python.exe" -m pytest -v --tb=short backend
 
                     if ($LASTEXITCODE -ne 0) {
                         throw "Backend tests failed."
                     }
 
-                    Write-Host "Backend tests passed."
+                    Write-Host "All backend tests passed."
                 '''
             }
         }
@@ -88,8 +85,6 @@ pipeline {
             steps {
                 powershell '''
                     $ErrorActionPreference = "Stop"
-
-                    Write-Host "Checking Docker..."
 
                     docker version
 
@@ -136,40 +131,100 @@ pipeline {
                     powershell '''
                         $ErrorActionPreference = "Stop"
 
-                        Write-Host "Logging in to Docker Hub..."
+                        Write-Host "Checking Docker Hub credential binding..."
 
-                        $env:DOCKER_PASSWORD |
-                            docker login --username $env:DOCKER_USER --password-stdin
+                        $dockerUser = $env:DOCKER_USER.Trim()
+                        $dockerPassword = $env:DOCKER_PASSWORD.Trim()
 
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Docker Hub login failed."
+                        if ([string]::IsNullOrWhiteSpace($dockerUser)) {
+                            throw "Docker Hub username was not supplied by Jenkins."
                         }
 
-                        Write-Host "Pushing backend image..."
+                        if ([string]::IsNullOrWhiteSpace($dockerPassword)) {
+                            throw "Docker Hub token was not supplied by Jenkins."
+                        }
+
+                        if ($dockerUser -ne $env:DOCKERHUB_USERNAME) {
+                            throw "Jenkins credential username does not match the configured Docker Hub username."
+                        }
+
+                        Write-Host "Credential username verified."
+                        Write-Host "Starting Docker Hub login..."
+
+                        $processInfo = New-Object System.Diagnostics.ProcessStartInfo
+                        $processInfo.FileName = "docker"
+                        $processInfo.Arguments = "login --username `"$dockerUser`" --password-stdin"
+                        $processInfo.UseShellExecute = $false
+                        $processInfo.RedirectStandardInput = $true
+                        $processInfo.RedirectStandardOutput = $true
+                        $processInfo.RedirectStandardError = $true
+                        $processInfo.CreateNoWindow = $true
+
+                        $loginProcess = New-Object System.Diagnostics.Process
+                        $loginProcess.StartInfo = $processInfo
+
+                        if (!$loginProcess.Start()) {
+                            throw "Could not start Docker login."
+                        }
+
+                        $tokenBytes = [System.Text.Encoding]::UTF8.GetBytes($dockerPassword + "`n")
+
+                        $loginProcess.StandardInput.BaseStream.Write(
+                            $tokenBytes,
+                            0,
+                            $tokenBytes.Length
+                        )
+
+                        $loginProcess.StandardInput.Close()
+
+                        $loginOutput = $loginProcess.StandardOutput.ReadToEnd()
+                        $loginError = $loginProcess.StandardError.ReadToEnd()
+
+                        $loginProcess.WaitForExit()
+
+                        if ($loginOutput) {
+                            Write-Host $loginOutput
+                        }
+
+                        if ($loginProcess.ExitCode -ne 0) {
+                            if ($loginError) {
+                                Write-Host $loginError
+                            }
+
+                            throw "Docker Hub authentication failed. Check the Jenkins credential and Docker Hub token."
+                        }
+
+                        Write-Host "Docker Hub login successful."
+
+                        Write-Host "Pushing backend version image..."
 
                         docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}"
+
                         if ($LASTEXITCODE -ne 0) {
                             throw "Backend version image push failed."
                         }
 
                         docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:latest"
+
                         if ($LASTEXITCODE -ne 0) {
                             throw "Backend latest image push failed."
                         }
 
-                        Write-Host "Pushing frontend image..."
+                        Write-Host "Pushing frontend images..."
 
                         docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}"
+
                         if ($LASTEXITCODE -ne 0) {
                             throw "Frontend version image push failed."
                         }
 
                         docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:latest"
+
                         if ($LASTEXITCODE -ne 0) {
                             throw "Frontend latest image push failed."
                         }
 
-                        Write-Host "Docker Hub push completed."
+                        Write-Host "Docker Hub push completed successfully."
 
                         docker logout
                     '''
@@ -270,3 +325,4 @@ pipeline {
         }
     }
 }
+```
