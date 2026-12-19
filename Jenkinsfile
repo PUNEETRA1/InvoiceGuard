@@ -64,7 +64,7 @@ pipeline {
                     $htmlFiles = Get-ChildItem -Path "frontend" -Filter "*.html" -Recurse
 
                     if ($htmlFiles.Count -eq 0) {
-                        throw "No HTML files found in frontend"
+                        throw "No HTML files found"
                     }
 
                     foreach ($file in $htmlFiles) {
@@ -81,7 +81,7 @@ pipeline {
                         node --check $file.FullName
 
                         if ($LASTEXITCODE -ne 0) {
-                            throw "JavaScript validation failed: $($file.FullName)"
+                            throw "JavaScript validation failed"
                         }
                     }
 
@@ -123,14 +123,12 @@ pipeline {
                         $ErrorActionPreference = "Stop"
 
                         if ($env:DH_USER -ne $env:DOCKERHUB_USERNAME) {
-                            throw "Docker Hub username does not match"
+                            throw "Incorrect Docker Hub username"
                         }
 
                         if ([string]::IsNullOrWhiteSpace($env:DH_PASS)) {
-                            throw "Docker Hub password is empty"
+                            throw "Docker Hub token is empty"
                         }
-
-                        Write-Host "Docker Hub username verified"
 
                         $env:DOCKER_CONFIG = Join-Path $env:WORKSPACE ".docker-config"
 
@@ -180,11 +178,48 @@ pipeline {
             steps {
                 echo 'Deploying InvoiceGuard using Docker Compose'
 
-                bat '''
-                    docker compose -p invoiceguard up -d --build
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DH_USER',
+                        passwordVariable: 'DH_PASS'
+                    )
+                ]) {
+                    powershell '''
+                        $ErrorActionPreference = "Stop"
 
-                    if errorlevel 1 exit /b 1
-                '''
+                        $env:DOCKER_CONFIG = Join-Path $env:WORKSPACE ".docker-config"
+
+                        New-Item -ItemType Directory -Force -Path $env:DOCKER_CONFIG | Out-Null
+
+                        try {
+                            $env:DH_PASS | docker login --username $env:DH_USER --password-stdin
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker Hub login failed during deployment"
+                            }
+
+                            $env:DOCKERHUB_USERNAME = "prajwalachikkeri"
+                            $env:IMAGE_TAG = $env:BUILD_NUMBER
+
+                            docker compose -p invoiceguard pull
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker Compose image pull failed"
+                            }
+
+                            docker compose -p invoiceguard up -d
+
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker Compose deployment failed"
+                            }
+                        }
+                        finally {
+                            docker logout
+                            Remove-Item -Path $env:DOCKER_CONFIG -Recurse -Force -ErrorAction SilentlyContinue
+                        }
+                    '''
+                }
 
                 powershell '''
                     $ErrorActionPreference = "Stop"
@@ -208,7 +243,7 @@ pipeline {
                             }
                         }
                         catch {
-                            Write-Host "Waiting for application health... Attempt $i of 30"
+                            Write-Host "Waiting for application... Attempt $i of 30"
                         }
 
                         Start-Sleep -Seconds 5
@@ -227,13 +262,13 @@ pipeline {
     post {
         success {
             echo 'SUCCESS: InvoiceGuard pipeline completed!'
-            echo 'Docker images built and pushed to Docker Hub.'
-            echo 'Application deployment completed.'
+            echo 'Docker images pushed to Docker Hub.'
+            echo 'Application deployed successfully.'
         }
 
         failure {
             echo 'FAILED: InvoiceGuard pipeline failed.'
-            echo 'Check Console Output to identify the error.'
+            echo 'Check Console Output for the error.'
         }
 
         always {
