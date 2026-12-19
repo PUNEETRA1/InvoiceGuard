@@ -29,7 +29,7 @@ pipeline {
                     $ErrorActionPreference = "Stop"
 
                     if (!(Test-Path $env:PYTHON_EXE)) {
-                        throw "Python executable not found: $env:PYTHON_EXE"
+                        throw "Python executable not found."
                     }
 
                     & $env:PYTHON_EXE --version
@@ -131,91 +131,37 @@ pipeline {
                     powershell '''
                         $ErrorActionPreference = "Stop"
 
-                        $dockerUser = $env:DOCKER_USER.Trim()
-                        $dockerPassword = $env:DOCKER_PASSWORD
+                        Write-Host "Logging in to Docker Hub..."
 
-                        if ([string]::IsNullOrWhiteSpace($dockerUser)) {
-                            throw "Docker Hub username is missing."
-                        }
+                        $env:DOCKER_PASSWORD |
+                            docker login --username $env:DOCKER_USER --password-stdin
 
-                        if ([string]::IsNullOrEmpty($dockerPassword)) {
-                            throw "Docker Hub token is missing."
-                        }
-
-                        if ($dockerUser -ne $env:DOCKERHUB_USERNAME) {
-                            throw "Docker Hub username mismatch."
-                        }
-
-                        Write-Host "Username: $dockerUser"
-                        Write-Host "Password received: $([bool]$dockerPassword)"
-                        Write-Host "Password length: $($dockerPassword.Length)"
-                        Write-Host "Password has leading/trailing whitespace: $($dockerPassword -ne $dockerPassword.Trim())"
-                        Write-Host "Password contains newline: $($dockerPassword.Contains("`n") -or $dockerPassword.Contains("`r"))"
-
-                        $dockerPath = (Get-Command docker.exe -ErrorAction Stop).Source
-
-                        $processInfo = New-Object System.Diagnostics.ProcessStartInfo
-                        $processInfo.FileName = $dockerPath
-                        $processInfo.Arguments = "login --username `"$dockerUser`" --password-stdin"
-                        $processInfo.UseShellExecute = $false
-                        $processInfo.RedirectStandardInput = $true
-                        $processInfo.RedirectStandardOutput = $true
-                        $processInfo.RedirectStandardError = $true
-                        $processInfo.CreateNoWindow = $true
-
-                        $process = New-Object System.Diagnostics.Process
-                        $process.StartInfo = $processInfo
-
-                        if (!$process.Start()) {
-                            throw "Unable to start Docker login."
-                        }
-
-                        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
-                        $stderrTask = $process.StandardError.ReadToEndAsync()
-
-                        $process.StandardInput.WriteLine($dockerPassword)
-                        $process.StandardInput.Close()
-
-                        $process.WaitForExit()
-
-                        $stdout = $stdoutTask.Result
-                        $stderr = $stderrTask.Result
-
-                        if ($stdout) {
-                            Write-Host $stdout
-                        }
-
-                        if ($process.ExitCode -ne 0) {
-                            Write-Host $stderr
-                            throw "Docker Hub login failed. Exit code: $($process.ExitCode)"
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker Hub login failed."
                         }
 
                         Write-Host "Docker Hub login successful."
 
-                        try {
-                            $images = @(
-                                "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}",
-                                "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:latest",
-                                "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}",
-                                "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:latest"
-                            )
+                        $images = @(
+                            "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}",
+                            "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:latest",
+                            "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}",
+                            "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:latest"
+                        )
 
-                            foreach ($image in $images) {
-                                Write-Host "Pushing image: $image"
+                        foreach ($image in $images) {
+                            Write-Host "Pushing image: $image"
 
-                                docker push $image
+                            docker push $image
 
-                                if ($LASTEXITCODE -ne 0) {
-                                    throw "Docker push failed for $image"
-                                }
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Docker push failed for $image"
                             }
+                        }
 
-                            Write-Host "All Docker images pushed successfully."
-                        }
-                        finally {
-                            Write-Host "Logging out from Docker Hub..."
-                            docker logout
-                        }
+                        Write-Host "All Docker images pushed successfully."
+
+                        docker logout
                     '''
                 }
             }
