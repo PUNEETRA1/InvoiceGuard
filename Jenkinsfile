@@ -19,7 +19,7 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                echo 'Downloading InvoiceGuard source code from GitHub'
+                echo 'Downloading InvoiceGuard source code'
                 checkout scm
             }
         }
@@ -35,6 +35,8 @@ pipeline {
 
                     .venv\\Scripts\\python.exe -m pip install --upgrade pip
 
+                    if errorlevel 1 exit /b 1
+
                     .venv\\Scripts\\python.exe -m pip install -r backend\\requirements.txt
 
                     if errorlevel 1 exit /b 1
@@ -44,7 +46,7 @@ pipeline {
 
         stage('Automated Testing') {
             steps {
-                echo 'Running backend Pytest tests'
+                echo 'Running backend automated tests'
 
                 bat '''
                     .venv\\Scripts\\python.exe -m pytest -v --tb=short backend
@@ -92,7 +94,7 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                echo 'Building InvoiceGuard Docker images'
+                echo 'Building backend and frontend Docker images'
 
                 bat '''
                     docker build -t "%BACKEND_IMAGE%:%IMAGE_TAG%" -t "%BACKEND_IMAGE%:latest" ./backend
@@ -110,7 +112,7 @@ pipeline {
 
         stage('Docker Hub Push') {
             steps {
-                echo 'Logging in and pushing images to Docker Hub'
+                echo 'Authenticating with Docker Hub and pushing images'
 
                 withCredentials([
                     usernamePassword(
@@ -123,7 +125,7 @@ pipeline {
                         $ErrorActionPreference = "Stop"
 
                         if ($env:DH_USER -ne $env:DOCKERHUB_USERNAME) {
-                            throw "Incorrect Docker Hub username"
+                            throw "Docker Hub username does not match"
                         }
 
                         if ([string]::IsNullOrWhiteSpace($env:DH_PASS)) {
@@ -144,23 +146,27 @@ pipeline {
                             Write-Host "Docker Hub login successful"
 
                             docker push "$env:BACKEND_IMAGE`:$env:IMAGE_TAG"
+
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Backend image push failed"
                             }
 
                             docker push "$env:BACKEND_IMAGE`:latest"
+
                             if ($LASTEXITCODE -ne 0) {
-                                throw "Backend latest push failed"
+                                throw "Backend latest image push failed"
                             }
 
                             docker push "$env:FRONTEND_IMAGE`:$env:IMAGE_TAG"
+
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Frontend image push failed"
                             }
 
                             docker push "$env:FRONTEND_IMAGE`:latest"
+
                             if ($LASTEXITCODE -ne 0) {
-                                throw "Frontend latest push failed"
+                                throw "Frontend latest image push failed"
                             }
 
                             Write-Host "All Docker images pushed successfully"
@@ -213,6 +219,8 @@ pipeline {
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Docker Compose deployment failed"
                             }
+
+                            Write-Host "InvoiceGuard containers started successfully"
                         }
                         finally {
                             docker logout
@@ -220,6 +228,8 @@ pipeline {
                         }
                     '''
                 }
+
+                echo 'Checking application health'
 
                 powershell '''
                     $ErrorActionPreference = "Stop"
@@ -243,7 +253,7 @@ pipeline {
                             }
                         }
                         catch {
-                            Write-Host "Waiting for application... Attempt $i of 30"
+                            Write-Host "Waiting for application. Attempt $i of 30"
                         }
 
                         Start-Sleep -Seconds 5
