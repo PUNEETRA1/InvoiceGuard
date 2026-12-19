@@ -146,7 +146,9 @@ pipeline {
                             throw "Docker Hub username mismatch."
                         }
 
-                        Write-Host "Docker Hub credentials loaded."
+                        Write-Host "Username: $dockerUser"
+                        Write-Host "Password received: $([bool]$dockerPassword)"
+                        Write-Host "Password length: $($dockerPassword.Length)"
 
                         $dockerPath = (Get-Command docker.exe -ErrorAction Stop).Source
 
