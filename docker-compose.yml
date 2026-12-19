@@ -1,10 +1,12 @@
+
+name: invoiceguard
+
 services:
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: ${DOCKERHUB_USERNAME:-invoiceguard}/invoiceguard-backend:${IMAGE_TAG:-latest}
-    container_name: invoiceguard-backend
+    image: ${DOCKERHUB_USERNAME:-prajwalachikkeri}/invoiceguard-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       FLASK_ENV: ${FLASK_ENV:-production}
@@ -35,8 +37,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    image: ${DOCKERHUB_USERNAME:-invoiceguard}/invoiceguard-frontend:${IMAGE_TAG:-latest}
-    container_name: invoiceguard-frontend
+    image: ${DOCKERHUB_USERNAME:-prajwalachikkeri}/invoiceguard-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-8080}:80"
