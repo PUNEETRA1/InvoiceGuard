@@ -1,4 +1,3 @@
-```groovy
 pipeline {
     agent any
 
@@ -131,25 +130,23 @@ pipeline {
                     powershell '''
                         $ErrorActionPreference = "Stop"
 
-                        Write-Host "Checking Docker Hub credential binding..."
-
                         $dockerUser = $env:DOCKER_USER.Trim()
                         $dockerPassword = $env:DOCKER_PASSWORD.Trim()
 
                         if ([string]::IsNullOrWhiteSpace($dockerUser)) {
-                            throw "Docker Hub username was not supplied by Jenkins."
+                            throw "Docker Hub username was not supplied."
                         }
 
                         if ([string]::IsNullOrWhiteSpace($dockerPassword)) {
-                            throw "Docker Hub token was not supplied by Jenkins."
+                            throw "Docker Hub token was not supplied."
                         }
 
                         if ($dockerUser -ne $env:DOCKERHUB_USERNAME) {
-                            throw "Jenkins credential username does not match the configured Docker Hub username."
+                            throw "Docker Hub username does not match."
                         }
 
-                        Write-Host "Credential username verified."
-                        Write-Host "Starting Docker Hub login..."
+                        Write-Host "Docker Hub credential binding verified."
+                        Write-Host "Logging in to Docker Hub..."
 
                         $processInfo = New-Object System.Diagnostics.ProcessStartInfo
                         $processInfo.FileName = "docker"
@@ -191,12 +188,10 @@ pipeline {
                                 Write-Host $loginError
                             }
 
-                            throw "Docker Hub authentication failed. Check the Jenkins credential and Docker Hub token."
+                            throw "Docker Hub authentication failed."
                         }
 
                         Write-Host "Docker Hub login successful."
-
-                        Write-Host "Pushing backend version image..."
 
                         docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}"
 
@@ -209,8 +204,6 @@ pipeline {
                         if ($LASTEXITCODE -ne 0) {
                             throw "Backend latest image push failed."
                         }
-
-                        Write-Host "Pushing frontend images..."
 
                         docker push "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}"
 
@@ -239,7 +232,7 @@ pipeline {
 
                     if (!(Test-Path "docker-compose.yml") -and
                         !(Test-Path "compose.yml")) {
-                        throw "Docker Compose file not found in project root."
+                        throw "Docker Compose file not found."
                     }
 
                     Write-Host "Validating Docker Compose..."
@@ -282,8 +275,6 @@ pipeline {
 
                     Write-Host "Backend is healthy."
 
-                    Write-Host "Checking frontend container..."
-
                     $frontendStatus = docker inspect --format='{{.State.Status}}' invoiceguard-frontend
 
                     if ($LASTEXITCODE -ne 0 -or $frontendStatus -ne "running") {
@@ -325,4 +316,3 @@ pipeline {
         }
     }
 }
-```
