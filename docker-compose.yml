@@ -1,6 +1,7 @@
 
-services:
+name: invoiceguard
 
+services:
   backend:
     image: prajwalachikkeri/invoiceguard-backend:${IMAGE_TAG:-latest}
     container_name: invoiceguard-backend
@@ -11,6 +12,13 @@ services:
 
     environment:
       PYTHONUNBUFFERED: "1"
+      FLASK_ENV: "production"
+      DATABASE_URL: "sqlite:////app/data/invoiceguard.db"
+      UPLOAD_FOLDER: "/app/uploads"
+
+    volumes:
+      - invoiceguard_db_data:/app/data
+      - invoiceguard_uploads_data:/app/uploads
 
     healthcheck:
       test:
@@ -21,7 +29,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 20s
+      start_period: 30s
 
     networks:
       - invoiceguard-network
@@ -44,3 +52,10 @@ services:
 networks:
   invoiceguard-network:
     driver: bridge
+
+volumes:
+  invoiceguard_db_data:
+    name: invoiceguard_db_data
+
+  invoiceguard_uploads_data:
+    name: invoiceguard_uploads_data
