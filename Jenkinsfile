@@ -1,4 +1,4 @@
-
+```groovy
 pipeline {
     agent any
 
@@ -246,13 +246,67 @@ pipeline {
     }
 
     post {
+
         success {
             echo 'SUCCESS: InvoiceGuard CI/CD pipeline completed.'
-            echo 'Application URL: http://localhost:8080'
+
+            slackSend(
+                channel: '#invoiceguard-alerts',
+                color: 'good',
+                tokenCredentialId: 'slack-token',
+                message: """
+:white_check_mark: *INVOICEGUARD PIPELINE SUCCESS*
+
+*Project:* ${env.JOB_NAME}
+*Build Number:* #${env.BUILD_NUMBER}
+*Status:* SUCCESS
+*Docker Images:* Built and pushed successfully
+*Deployment:* Successful
+*Application URL:* http://localhost:8080
+
+<${env.BUILD_URL}|View Jenkins Build>
+"""
+            )
         }
 
         failure {
-            echo 'FAILURE: InvoiceGuard pipeline failed. Check the failed stage in Console Output.'
+            echo 'FAILURE: InvoiceGuard pipeline failed.'
+
+            slackSend(
+                channel: '#invoiceguard-alerts',
+                color: 'danger',
+                tokenCredentialId: 'slack-token',
+                message: """
+:x: *INVOICEGUARD PIPELINE FAILED*
+
+*Project:* ${env.JOB_NAME}
+*Build Number:* #${env.BUILD_NUMBER}
+*Status:* FAILURE
+
+Please check Jenkins Console Output for details.
+
+<${env.BUILD_URL}|View Failed Build>
+"""
+            )
+        }
+
+        aborted {
+            echo 'InvoiceGuard pipeline was aborted.'
+
+            slackSend(
+                channel: '#invoiceguard-alerts',
+                color: 'warning',
+                tokenCredentialId: 'slack-token',
+                message: """
+:warning: *INVOICEGUARD PIPELINE ABORTED*
+
+*Project:* ${env.JOB_NAME}
+*Build Number:* #${env.BUILD_NUMBER}
+*Status:* ABORTED
+
+<${env.BUILD_URL}|View Jenkins Build>
+"""
+            )
         }
 
         always {
@@ -260,3 +314,4 @@ pipeline {
         }
     }
 }
+```
