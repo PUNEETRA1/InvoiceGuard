@@ -1,4 +1,4 @@
-```groovy
+
 pipeline {
     agent any
 
@@ -314,4 +314,3 @@ Please check Jenkins Console Output for details.
         }
     }
 }
-```
