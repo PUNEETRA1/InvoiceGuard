@@ -123,7 +123,7 @@ pipeline {
             steps {
                 withCredentials([
                     usernamePassword(
-                        credentialsId: 'dockerhub-push',
+                        credentialsId: 'dockerhub-credentials',
                         usernameVariable: 'DOCKER_USER',
                         passwordVariable: 'DOCKER_PASSWORD'
                     )
@@ -131,37 +131,42 @@ pipeline {
                     powershell '''
                         $ErrorActionPreference = "Stop"
 
-                        Write-Host "Logging in to Docker Hub..."
+                        try {
+                            Write-Host "Logging in to Docker Hub..."
 
-                        $env:DOCKER_PASSWORD |
-                            docker login --username $env:DOCKER_USER --password-stdin
-
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Docker Hub login failed."
-                        }
-
-                        Write-Host "Docker Hub login successful."
-
-                        $images = @(
-                            "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}",
-                            "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:latest",
-                            "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}",
-                            "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:latest"
-                        )
-
-                        foreach ($image in $images) {
-                            Write-Host "Pushing image: $image"
-
-                            docker push $image
+                            $env:DOCKER_PASSWORD |
+                                docker login `
+                                --username $env:DOCKER_USER `
+                                --password-stdin
 
                             if ($LASTEXITCODE -ne 0) {
-                                throw "Docker push failed for $image"
+                                throw "Docker Hub login failed."
                             }
+
+                            Write-Host "Docker Hub login successful."
+
+                            $images = @(
+                                "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:${env:IMAGE_TAG}",
+                                "${env:DOCKERHUB_USERNAME}/invoiceguard-backend:latest",
+                                "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:${env:IMAGE_TAG}",
+                                "${env:DOCKERHUB_USERNAME}/invoiceguard-frontend:latest"
+                            )
+
+                            foreach ($image in $images) {
+                                Write-Host "Pushing image: $image"
+
+                                docker push $image
+
+                                if ($LASTEXITCODE -ne 0) {
+                                    throw "Docker push failed for $image"
+                                }
+                            }
+
+                            Write-Host "All Docker images pushed successfully."
                         }
-
-                        Write-Host "All Docker images pushed successfully."
-
-                        docker logout
+                        finally {
+                            docker logout
+                        }
                     '''
                 }
             }
@@ -249,64 +254,18 @@ pipeline {
 
         success {
             echo 'SUCCESS: InvoiceGuard CI/CD pipeline completed.'
-
-            slackSend(
-                channel: '#invoiceguard-alerts',
-                color: 'good',
-                tokenCredentialId: 'slack-token',
-                message: """
-:white_check_mark: *INVOICEGUARD PIPELINE SUCCESS*
-
-*Project:* ${env.JOB_NAME}
-*Build Number:* #${env.BUILD_NUMBER}
-*Status:* SUCCESS
-*Docker Images:* Built and pushed successfully
-*Deployment:* Successful
-*Application URL:* http://localhost:8080
-
-<${env.BUILD_URL}|View Jenkins Build>
-"""
-            )
+            echo 'Docker images pushed successfully.'
+            echo 'Deployment completed successfully.'
+            echo 'Application URL: http://localhost:8080'
         }
 
         failure {
             echo 'FAILURE: InvoiceGuard pipeline failed.'
-
-            slackSend(
-                channel: '#invoiceguard-alerts',
-                color: 'danger',
-                tokenCredentialId: 'slack-token',
-                message: """
-:x: *INVOICEGUARD PIPELINE FAILED*
-
-*Project:* ${env.JOB_NAME}
-*Build Number:* #${env.BUILD_NUMBER}
-*Status:* FAILURE
-
-Please check Jenkins Console Output for details.
-
-<${env.BUILD_URL}|View Failed Build>
-"""
-            )
+            echo 'Please check Jenkins Console Output.'
         }
 
         aborted {
             echo 'InvoiceGuard pipeline was aborted.'
-
-            slackSend(
-                channel: '#invoiceguard-alerts',
-                color: 'warning',
-                tokenCredentialId: 'slack-token',
-                message: """
-:warning: *INVOICEGUARD PIPELINE ABORTED*
-
-*Project:* ${env.JOB_NAME}
-*Build Number:* #${env.BUILD_NUMBER}
-*Status:* ABORTED
-
-<${env.BUILD_URL}|View Jenkins Build>
-"""
-            )
         }
 
         always {
