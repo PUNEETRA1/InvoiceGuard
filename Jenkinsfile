@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -13,37 +14,25 @@ pipeline {
     }
 
     stages {
-
         stage('Checkout') {
             steps {
                 checkout scm
-                echo 'GitHub checkout completed.'
             }
         }
 
         stage('Python Setup') {
             steps {
                 powershell '''
-                    $ErrorActionPreference = "Stop"
-
                     if (!(Test-Path ".venv\\Scripts\\python.exe")) {
                         & $env:PYTHON_EXE -m venv .venv
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Virtual environment creation failed"
-                        }
                     }
 
-                    & .venv\\Scripts\\python.exe -m pip install --upgrade pip
+                    & ".venv\\Scripts\\python.exe" -m pip install --upgrade pip
+                    & ".venv\\Scripts\\python.exe" -m pip install -r backend\\requirements.txt
+
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Pip upgrade failed"
+                        exit $LASTEXITCODE
                     }
-
-                    & .venv\\Scripts\\python.exe -m pip install -r backend\\requirements.txt
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Dependency installation failed"
-                    }
-
-                    Write-Host "Python setup completed."
                 '''
             }
         }
@@ -51,13 +40,11 @@ pipeline {
         stage('Backend Tests') {
             steps {
                 powershell '''
-                    & .venv\\Scripts\\python.exe -m pytest -v --tb=short backend
+                    & ".venv\\Scripts\\python.exe" -m pytest -v --tb=short backend
 
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Backend tests failed"
+                        exit $LASTEXITCODE
                     }
-
-                    Write-Host "All backend tests passed."
                 '''
             }
         }
@@ -65,33 +52,14 @@ pipeline {
         stage('Docker Build') {
             steps {
                 powershell '''
-                    $ErrorActionPreference = "Stop"
-
-                    Write-Host "Checking Docker Desktop..."
-
                     docker version
-
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Docker Desktop is not running or unavailable"
-                    }
-
-                    Write-Host "Building backend Docker image..."
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
                     docker build -t invoiceguard-backend:$env:IMAGE_TAG -t invoiceguard-backend:latest ./backend
-
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Backend image build failed"
-                    }
-
-                    Write-Host "Building frontend Docker image..."
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
                     docker build -t invoiceguard-frontend:$env:IMAGE_TAG -t invoiceguard-frontend:latest ./frontend
-
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Frontend image build failed"
-                    }
-
-                    Write-Host "Both Docker images built successfully."
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 '''
             }
         }
@@ -99,28 +67,13 @@ pipeline {
         stage('Verify Docker Images') {
             steps {
                 powershell '''
-                    Write-Host "Checking backend image..."
-
                     docker image inspect invoiceguard-backend:latest
-
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Backend image not found"
-                    }
-
-                    Write-Host "Checking frontend image..."
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
                     docker image inspect invoiceguard-frontend:latest
+                    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Frontend image not found"
-                    }
-
-                    Write-Host "Displaying locally created images..."
-
-                    docker images invoiceguard-backend
-                    docker images invoiceguard-frontend
-
-                    Write-Host "Both images are available in Docker Desktop."
+                    docker images
                 '''
             }
         }
@@ -128,11 +81,37 @@ pipeline {
 
     post {
         success {
-            echo 'SUCCESS: InvoiceGuard Docker images created locally.'
+            slackSend(
+                channel: '#invoiceguard',
+                color: 'good',
+                message: """
+SUCCESS: InvoiceGuard Pipeline
+
+Build Number: #${BUILD_NUMBER}
+Status: SUCCESS
+Backend Tests: PASSED
+Docker Images: BUILT LOCALLY
+
+Jenkins Build: ${BUILD_URL}
+"""
+            )
         }
 
         failure {
-            echo 'FAILURE: Check Jenkins Console Output.'
+            slackSend(
+                channel: '#invoiceguard',
+                color: 'danger',
+                message: """
+FAILURE: InvoiceGuard Pipeline
+
+Build Number: #${BUILD_NUMBER}
+Status: FAILED
+
+Please check the Jenkins Console Output.
+
+Jenkins Build: ${BUILD_URL}
+"""
+            )
         }
 
         always {
