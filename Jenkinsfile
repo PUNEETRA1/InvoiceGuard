@@ -1,4 +1,3 @@
-```groovy
 pipeline {
     agent any
 
@@ -29,13 +28,19 @@ pipeline {
 
                     if (!(Test-Path ".venv\\Scripts\\python.exe")) {
                         & $env:PYTHON_EXE -m venv .venv
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Virtual environment creation failed"
+                        }
                     }
 
                     & .venv\\Scripts\\python.exe -m pip install --upgrade pip
-                    & .venv\\Scripts\\python.exe -m pip install -r backend\\requirements.txt
-
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Python setup failed"
+                        throw "Pip upgrade failed"
+                    }
+
+                    & .venv\\Scripts\\python.exe -m pip install -r backend\\requirements.txt
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Dependency installation failed"
                     }
 
                     Write-Host "Python setup completed."
@@ -62,40 +67,39 @@ pipeline {
                 powershell '''
                     $ErrorActionPreference = "Stop"
 
+                    Write-Host "Checking Docker Desktop..."
+
                     docker version
 
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Docker Desktop is not available"
+                        throw "Docker Desktop is not running or unavailable"
                     }
 
-                    Write-Host "Building backend image..."
+                    Write-Host "Building backend Docker image..."
 
                     docker build -t invoiceguard-backend:$env:IMAGE_TAG -t invoiceguard-backend:latest ./backend
 
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Backend Docker image build failed"
+                        throw "Backend image build failed"
                     }
 
-                    Write-Host "Building frontend image..."
+                    Write-Host "Building frontend Docker image..."
 
                     docker build -t invoiceguard-frontend:$env:IMAGE_TAG -t invoiceguard-frontend:latest ./frontend
 
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Frontend Docker image build failed"
+                        throw "Frontend image build failed"
                     }
 
                     Write-Host "Both Docker images built successfully."
-
-                    docker images invoiceguard-backend
-                    docker images invoiceguard-frontend
                 '''
             }
         }
 
-        stage('Verify Local Images') {
+        stage('Verify Docker Images') {
             steps {
                 powershell '''
-                    $ErrorActionPreference = "Stop"
+                    Write-Host "Checking backend image..."
 
                     docker image inspect invoiceguard-backend:latest
 
@@ -103,13 +107,20 @@ pipeline {
                         throw "Backend image not found"
                     }
 
+                    Write-Host "Checking frontend image..."
+
                     docker image inspect invoiceguard-frontend:latest
 
                     if ($LASTEXITCODE -ne 0) {
                         throw "Frontend image not found"
                     }
 
-                    Write-Host "Both images are available locally in Docker Desktop."
+                    Write-Host "Displaying locally created images..."
+
+                    docker images invoiceguard-backend
+                    docker images invoiceguard-frontend
+
+                    Write-Host "Both images are available in Docker Desktop."
                 '''
             }
         }
@@ -129,4 +140,3 @@ pipeline {
         }
     }
 }
-```
