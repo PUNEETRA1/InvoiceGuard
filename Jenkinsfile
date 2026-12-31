@@ -81,6 +81,8 @@ pipeline {
 
     post {
         success {
+            echo 'InvoiceGuard pipeline completed successfully.'
+
             slackSend(
                 channel: '#invoiceguard',
                 color: 'good',
@@ -92,12 +94,14 @@ Status: SUCCESS
 Backend Tests: PASSED
 Docker Images: BUILT LOCALLY
 
-Jenkins Build: ${BUILD_URL}
+Jenkins Build URL: ${BUILD_URL}
 """
             )
         }
 
         failure {
+            echo 'InvoiceGuard pipeline failed. Check the console output.'
+
             slackSend(
                 channel: '#invoiceguard',
                 color: 'danger',
@@ -109,7 +113,7 @@ Status: FAILED
 
 Please check the Jenkins Console Output.
 
-Jenkins Build: ${BUILD_URL}
+Jenkins Build URL: ${BUILD_URL}
 """
             )
         }
